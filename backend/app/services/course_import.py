@@ -36,24 +36,23 @@ def parse_credits(units: str | None) -> int:
 def prerequisite_groups(tree) -> list[list[str]]:
     if tree is None:
         return []
-    if tree.type == "course":
+    if tree.type == "course" and tree.id:
         return [[tree.id]]
     if tree.type == "and":
         groups = []
         for child in tree.children:
-            if child.type == "course":
-                groups.append([child.id])
-            elif child.type == "or":
-                groups.extend(prerequisite_groups(child))
+            groups.extend(prerequisite_groups(child))
         return groups
     if tree.type == "or":
-        group = []
+        group = [[]]
         for child in tree.children:
-            if child.type == "course":
-                group.append(child.id)
-            else:
-                return []
-        return [group]
+            child_groups = prerequisite_groups(child)
+            new_groups = []
+            for g in group:
+                for c in child_groups:
+                    new_groups.append(g + c)
+            group = new_groups
+        return [list(dict.fromkeys(g)) for g in group if g]
     return []
 
 def upsert_course(db: Session, data: CourseData) -> tuple[CourseRow, bool, bool]:
@@ -87,6 +86,9 @@ def upsert_course(db: Session, data: CourseData) -> tuple[CourseRow, bool, bool]
     db.flush()
     return row, is_created, changed
 
+def find_course(db: Session, rows: dict, code: str) -> CourseRow | None:
+    return rows.get(code) or db.scalar(select(CourseRow).where(CourseRow.course_code == code))
+
 def import_courses(db: Session, courses: list[CourseData]) -> ImportStats:
     stats = ImportStats()
     rows = {}
@@ -107,17 +109,18 @@ def import_courses(db: Session, courses: list[CourseData]) -> ImportStats:
             row = rows[make_course_code(course.dept, course.number)]
             db.execute(delete(Prerequisite).where(Prerequisite.course_id == row.id))
             groups = prerequisite_groups(course.prerequisite_tree)
-            for group_number, group in enumerate(groups, start=1):
-                for code in group:
-                    required = rows.get(code) or db.scalar(select(CourseRow).where(CourseRow.course_code == code))
-                    if required is None:
-                        continue
-                    if required.id == row.id:
-                        continue
-                    prereq = Prerequisite(course_id=row.id, required_course_id=required.id, group_number=group_number)
-                    stats.prerequisites +=1
-                    db.add(prereq)
-
+            group_number = 0
+            for group in groups:
+                required = [find_course(db, rows, code) for code in group]
+                if None in required:
+                    continue
+                required = [r for r in required if r.id != row.id]
+                if not required:
+                    continue
+                group_number += 1
+                for r in required:
+                    db.add(Prerequisite(course_id=row.id, required_course_id=r.id, group_number=group_number))
+                    stats.prerequisites += 1
         db.commit()
         return stats
     except Exception:
