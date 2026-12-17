@@ -68,4 +68,8 @@ class Course(Base):
         Text
     )
 
+    has_unsupported_prerequisites: Mapped[bool] = mapped_column(
+        default=False,
+        server_default="0"
+    )
     
