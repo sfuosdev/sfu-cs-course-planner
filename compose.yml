@@ -15,6 +15,12 @@ services:
       timeout: 5s
       retries: 10
 
+
+  sfucourses-api:
+    build: https://github.com/brianrahadi/sfucourses-api.git
+    ports:
+      - "8081:8080"
+
   adminer:
     image: adminer
     ports:
@@ -29,11 +35,14 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://planner:planner@db:5432/course_planner
       WATCHFILES_FORCE_POLLING: "true"
+      SFU_COURSES_API_BASE_URL: http://sfucourses-api:8080/v1/rest
     volumes:
       - ./backend:/app
     depends_on:
       db:
         condition: service_healthy
+      sfucourses-api:
+        condition: service_started
 
   frontend:
     build: ./frontend

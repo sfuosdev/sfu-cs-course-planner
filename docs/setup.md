@@ -43,14 +43,15 @@ docker compose up --build
 ```
 
 The first run takes a few minutes while Docker downloads images and installs
-dependencies. This starts four containers:
+dependencies. This starts five containers:
 
-| Service    | URL                          | What it is                  |
-| ---------- | ---------------------------- | --------------------------- |
-| `frontend` | <http://localhost:5173>      | React app (Vite dev server) |
-| `backend`  | <http://localhost:8000/docs> | FastAPI with Swagger docs   |
-| `db`       | `localhost:5432`             | PostgreSQL 16               |
-| `adminer`  | <http://localhost:8080>      | Database browser            |
+| Service          | URL                          | What it is                  |
+| ---------------- | ---------------------------- | --------------------------- |
+| `frontend`       | <http://localhost:5173>      | React app (Vite dev server) |
+| `backend`        | <http://localhost:8000/docs> | FastAPI with Swagger docs   |
+| `db`             | `localhost:5432`             | PostgreSQL 16               |
+| `adminer`        | <http://localhost:8080>      | Database browser            |
+| `sfucourses-api` | Internal Docker network      | Self-hosted SFU Courses API |
 
 The backend waits until PostgreSQL is ready before it starts. Check that it can
 reach the database at <http://localhost:8000/health/db>, which should return
@@ -144,6 +145,13 @@ The API is available at <http://127.0.0.1:8000>. The liveness endpoint is
 documentation is at `/docs`, ReDoc is at `/redoc`, and the OpenAPI schema is at
 `/openapi.json`.
 
+When the backend is running directly on your machine (outside of Docker Compose),
+set `SFU_COURSES_API_BASE_URL` in `.env` to:
+
+```env
+SFU_COURSES_API_BASE_URL="http://localhost:8081/v1/rest"
+```
+
 ## Set up the database
 
 The backend stores its data in PostgreSQL 16, which runs locally in Docker. Make
@@ -154,7 +162,7 @@ sure Docker Desktop is running before you start.
 From the repository root:
 
 ```bash
-docker compose up -d
+docker compose up -d db adminer
 ```
 
 This starts two containers: `db` (PostgreSQL on port 5432) and `adminer` (a
@@ -192,6 +200,19 @@ This adds a few terms, a few CMPT courses and a prerequisite, so you have data t
 develop against. It skips rows that already exist, so it is safe to run more than
 once. To load real courses, see [Import course data](#import-course-data).
 
+### Import courses with Docker Compose
+
+Make sure Docker Desktop is running, then start the services:
+
+```bash
+docker compose up -d --build
+docker compose exec backend python -m app.import_courses --dept CMPT MACM MATH STAT
+```
+
+The importer runs inside the backend container. The backend then connect to the self
+hosted SFU Courses API through Docker's internal network. This means theres no need to
+configure a separate API URL when using Docker Compose
+
 ### Import course data
 
 From the `backend` directory, with the database running and migrated:
@@ -213,16 +234,16 @@ The import is safe to run again. It updates existing courses instead of adding
 duplicates and rebuilds each course's prerequisites. Courses whose data has not
 changed are counted as unchanged.
 
-Each successfully synchronized course has its `last_synced_at` timestamp updated, 
-even if its information has not changed. The timestamp records when the course was last 
+Each successfully synchronized course has its `last_synced_at` timestamp updated,
+even if its information has not changed. The timestamp records when the course was last
 synchronized with the SFU Courses API.
 
-If an SFU API request fails or times out, the refresh stops before importing 
-any courses, preserving the existing database data. If a database error occurs 
-during the import, the entire transaction is rolled back, so partial changes are 
+If an SFU API request fails or times out, the refresh stops before importing
+any courses, preserving the existing database data. If a database error occurs
+during the import, the entire transaction is rolled back, so partial changes are
 not saved.
 
-When an import succeeds, it prints the number of courses created, updated, and 
+When an import succeeds, it prints the number of courses created, updated, and
 unchanged, along with the number of prerequisite rows saved.
 
 A prerequisite is only linked if the required course is already in the database.
