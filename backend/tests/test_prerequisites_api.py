@@ -131,3 +131,62 @@ def test_prerequisite_not_in_plan_is_missing(alice, cmpt):
     assert cmpt225["status"] == "missing"
     assert cmpt225["hasUnsupportedPrerequisites"] is False
     assert (cmpt225["year"], cmpt225["season"]) == (2, "fall")
+
+# ---------- Guest check (no account) ----------
+
+def guest_check(client, courses, completed=()):
+    return client.post("/api/prerequisites/check", json={
+        "courses": [{"courseId": cid, "year": y, "season": s} for cid, y, s in courses],
+        "completedCourseIds": list(completed),
+    })
+
+
+def statuses(response):
+    assert response.status_code == 200
+    return {c["course"]["courseCode"]: c["status"] for c in response.json()["courses"]}
+
+
+def test_guest_met_out_of_order_and_missing(client, session_factory):
+    a = create_course(session_factory, "CMPT 120")
+    b = create_course(session_factory, "CMPT 125")
+    c = create_course(session_factory, "CMPT 225")
+    d = create_course(session_factory, "CMPT 300")
+    x = create_course(session_factory, "MACM 101")
+    add_prerequisite(session_factory, b, a)   # 125 needs 120
+    add_prerequisite(session_factory, c, b)   # 225 needs 125
+    add_prerequisite(session_factory, d, x)   # 300 needs MACM 101, never planned
+
+    result = statuses(guest_check(client, [
+        (a, 1, "fall"), (b, 1, "spring"),     # in order -> met
+        (c, 1, "spring"),                     # same term as 125 -> out_of_order
+        (d, 2, "fall"),                       # MACM 101 not planned -> missing
+    ]))
+    assert result == {"CMPT 120": "met", "CMPT 125": "met",
+                      "CMPT 225": "out_of_order", "CMPT 300": "missing"}
+
+
+def test_guest_completed_courses_count(client, session_factory):
+    a = create_course(session_factory, "CMPT 120")
+    b = create_course(session_factory, "CMPT 125")
+    add_prerequisite(session_factory, b, a)
+
+    assert statuses(guest_check(client, [(b, 1, "fall")], completed=[a])) == {"CMPT 125": "met"}
+
+
+def test_guest_duplicate_course_is_rejected(client, session_factory):
+    a = create_course(session_factory, "CMPT 120")
+    assert guest_check(client, [(a, 1, "fall"), (a, 2, "fall")]).status_code == 422
+
+
+def test_guest_unknown_course_is_404(client):
+    assert guest_check(client, [(9999, 1, "fall")]).status_code == 404
+
+
+def test_guest_empty_list(client):
+    assert statuses(guest_check(client, [])) == {}
+
+
+def test_guest_response_has_no_plan_course_id(client, session_factory):
+    a = create_course(session_factory, "CMPT 120")
+    body = guest_check(client, [(a, 1, "fall")]).json()
+    assert "planCourseId" not in body["courses"][0]
