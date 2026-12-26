@@ -23,7 +23,7 @@ export interface UserCourseUpdate {
 }
 
 export interface UserCourse {
-  id: Number;
+  id: number;
   course: Course;
   status: Status;
   grade: Grade | null;
