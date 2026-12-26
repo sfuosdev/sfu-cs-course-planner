@@ -14,11 +14,13 @@ import { ProgressRail } from "./components/ProgressRail";
 import { SearchPanel } from "./components/SearchPanel";
 import { useAuth } from "#contexts/AuthContext";
 import type { Course } from "#types/Course";
-import { Login } from "./pages/Login";
-import { Placeholder } from "./pages/Placeholder";
-import { SignUp } from "./pages/SignUp";
-import { usePlan} from "#services/hooks/usePlan";
+import { Login } from "./pages/auth/Login";
+import { Placeholder } from "./pages/auth/Placeholder";
+import { SignUp } from "./pages/auth/SignUp";
+import { usePlan } from "#services/hooks/usePlan";
+import { logoutUser } from "#api/AuthApi";
 import { usePrerequisites } from "./services/hooks/usePrerequisite";
+
 
 function Dashboard() {
   const [activeConcentration, setActiveConcentration] = useState(
@@ -26,8 +28,17 @@ function Dashboard() {
   );
   const [years, setYears] = useState([1, 2, 3, 4]);
   const [selectedTerm, setSelectedTerm] = useState(termKey(1, "Fall"));
-  const { planCourses, plannedCourses, isCoursePlanned, addCourse, removeCourse, moveCourse, status } = usePlan();
+  const {
+    planCourses,
+    plannedCourses,
+    isCoursePlanned,
+    addCourse,
+    removeCourse,
+    moveCourse,
+    status,
+  } = usePlan();
   const [plannerMessage, setPlannerMessage] = useState<string | null>(null);
+  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
   const navigate = useNavigate();
   const { currentUser, clearCurrentUser } = useAuth();
   const prerequisiteChecks = usePrerequisites(planCourses);
@@ -44,19 +55,28 @@ function Dashboard() {
     );
   };
 
-  const handleMoveCourse = (fromTerm: string, toTerm: string, courseId: number) => {
-        if (!toTerm || fromTerm === toTerm) return;
-        moveCourse(fromTerm, toTerm, courseId);
-    };
+  const handleMoveCourse = (
+    fromTerm: string,
+    toTerm: string,
+    courseId: number,
+  ) => {
+    if (!toTerm || fromTerm === toTerm) return;
+    moveCourse(fromTerm, toTerm, courseId);
+  };
 
   const handleLogout = async () => {
+    if (isLoggingOut) {
+      return;
+    }
+    setIsLoggingOut(true);
     try {
-      // TODO: Properly connect to API
-      // await logoutUser();
+      await logoutUser();
+      clearCurrentUser();
+      navigate("/login");
     } catch (error) {
       console.error("Error logging out", error);
     } finally {
-      clearCurrentUser();
+      setIsLoggingOut(false);
     }
   };
 
@@ -108,7 +128,9 @@ function Dashboard() {
           message={plannerMessage}
           onSelectConcentration={setActiveConcentration}
           onSelectTerm={setSelectedTerm}
-          onAddYear={() => setYears((current) => [...current, current.length + 1])}
+          onAddYear={() =>
+            setYears((current) => [...current, current.length + 1])
+          }
           onMoveCourse={handleMoveCourse}
           onRemoveCourse={removeCourse}
           prerequisiteChecks={prerequisiteChecks}

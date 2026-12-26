@@ -10,5 +10,10 @@ export interface SignUpRequest {
 }
 
 export interface AuthErrorResponse {
-  error: string;
+  detail: string | ErrorObject[];
+}
+
+export interface ErrorObject {
+  msg: string;
+  type: string;
 }

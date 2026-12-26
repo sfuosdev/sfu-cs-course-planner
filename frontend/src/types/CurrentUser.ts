@@ -1,9 +1,13 @@
 export interface CurrentUser {
-  userId: string;
+  id: number;
   email: string;
   username: string;
+  created_at: Date;
 }
 
 export interface CurrentUserResponse {
-  user: CurrentUser;
+  id: number;
+  email: string;
+  username: string;
+  created_at: Date;
 }
