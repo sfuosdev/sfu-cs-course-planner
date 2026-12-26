@@ -92,12 +92,43 @@ def test_or_inside_and_becomes_its_own_group():
     assert prerequisite_groups(tree) == [["MACM 101"], ["CMPT 125", "CMPT 135"]]
 
 
-def test_or_with_non_course_child_has_no_groups():
+def test_and_inside_or_is_distributed():
+    # (CMPT 125 AND MACM 101) OR CMPT 135
     tree = Node(type="or", children=[
-        leaf("CMPT 125"),
-        Node(type="and", children=[leaf("ENSC 251"), leaf("ENSC 252")]),
+        Node(type="and", children=[leaf("CMPT 125"), leaf("MACM 101")]),
+        leaf("CMPT 135"),
     ])
+    assert prerequisite_groups(tree) == [["CMPT 125", "CMPT 135"], ["MACM 101", "CMPT 135"]]
+
+
+def test_and_inside_and_is_flattened():
+    tree = Node(type="and", children=[
+        leaf("MACM 101"),
+        Node(type="and", children=[leaf("CMPT 125"), leaf("CMPT 127")]),
+    ])
+    assert prerequisite_groups(tree) == [["MACM 101"], ["CMPT 125"], ["CMPT 127"]]
+
+
+def test_non_course_node_inside_and_is_ignored():
+    tree = Node(type="and", children=[leaf("CMPT 225"), Node(type="permission")])
+    assert prerequisite_groups(tree) == [["CMPT 225"]]
+
+
+def test_or_with_non_course_option_has_no_groups():
+    tree = Node(type="or", children=[leaf("CMPT 225"), Node(type="permission")])
     assert prerequisite_groups(tree) == []
+
+
+def test_duplicate_course_in_group_is_listed_once():
+    tree = Node(type="or", children=[leaf("CMPT 125"), leaf("CMPT 125")])
+    assert prerequisite_groups(tree) == [["CMPT 125"]]
+
+
+def test_or_group_with_unknown_course_is_dropped(db):
+    tree = Node(type="or", children=[leaf("CMPT 125"), leaf("ENSC 251")])
+    import_courses(db, [course("CMPT 125"), course("CMPT 225", tree=tree)])
+
+    assert count(db, Prerequisite) == 0
 
 
 # ---------- Importing into the database ----------
@@ -177,6 +208,15 @@ def test_group_numbers_start_at_one(db):
 
     assert set(db.scalars(select(Prerequisite.group_number)).all()) == {1, 2}
 
+def test_group_numbers_have_no_gaps_when_group_is_skipped(db):
+    tree = Node(type="and", children=[
+        leaf("CMPT 125"),
+        Node(type="or", children=[leaf("ENSC 251"), leaf("MACM 101")]),  # ENSC unknown -> skipped
+        leaf("MACM 101"),
+    ])
+    import_courses(db, [course("CMPT 125"), course("MACM 101"), course("CMPT 225", tree=tree)])
+
+    assert sorted(db.scalars(select(Prerequisite.group_number)).all()) == [1, 2]
 
 def test_empty_text_fields_are_stored_as_null(db):
     import_courses(db, [course("CMPT 125", description="", prerequisites="", corequisites="")])
@@ -224,3 +264,43 @@ def test_failed_import_rolls_back_changes(db, monkeypatch):
     assert count(db, CourseRow) == 1
     assert get_course(db, "CMPT 125").title == "Old"
     assert get_course(db, "CMPT 420") is None
+
+# ---------- Unsupported prerequisites flag ----------
+
+def test_fully_supported_tree_is_not_flagged(db):
+    tree = Node(type="or", children=[
+        Node(type="and", children=[leaf("CMPT 125"), leaf("MACM 101")]),
+        leaf("CMPT 135"),
+    ])
+    import_courses(db, [course("CMPT 125"), course("MACM 101"), course("CMPT 135"),
+                        course("CMPT 225", tree=tree, prerequisites="some text")])
+    assert get_course(db, "CMPT 225").has_unsupported_prerequisites is False
+
+
+def test_non_course_part_is_flagged(db):
+    tree = Node(type="and", children=[leaf("CMPT 125"), Node(type="permission")])
+    import_courses(db, [course("CMPT 125"), course("CMPT 225", tree=tree)])
+    assert get_course(db, "CMPT 225").has_unsupported_prerequisites is True
+
+
+def test_unknown_course_is_flagged(db):
+    tree = Node(type="or", children=[leaf("CMPT 125"), leaf("ENSC 251")])
+    import_courses(db, [course("CMPT 125"), course("CMPT 225", tree=tree)])
+    assert get_course(db, "CMPT 225").has_unsupported_prerequisites is True
+
+
+def test_text_without_tree_is_flagged(db):
+    import_courses(db, [course("CMPT 300", prerequisites="45 units.")])
+    assert get_course(db, "CMPT 300").has_unsupported_prerequisites is True
+
+
+def test_no_prerequisites_is_not_flagged(db):
+    import_courses(db, [course("CMPT 120")])
+    assert get_course(db, "CMPT 120").has_unsupported_prerequisites is False
+
+
+def test_reimport_clears_flag(db):
+    import_courses(db, [course("CMPT 125"),
+                        course("CMPT 225", tree=Node(type="permission"))])
+    import_courses(db, [course("CMPT 125"), course("CMPT 225", tree=leaf("CMPT 125"))])
+    assert get_course(db, "CMPT 225").has_unsupported_prerequisites is False

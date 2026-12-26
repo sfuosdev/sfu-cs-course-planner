@@ -162,3 +162,8 @@
   color: #2f6f4e;
   font-size: 0.9rem;
 }
+
+.prereq-badge { padding: 1px 5px; border-radius: 4px; font-size: 8px; font-weight: 700; white-space: nowrap; }
+.prereq-badge.missing { color: #9b1c1c; background: #fde2e2; }
+.prereq-badge.out_of_order { color: #8a5a00; background: #fdf0d5; }
+.prereq-badge.unsupported { color: #5f6b63; background: #eceeed; }

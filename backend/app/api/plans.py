@@ -5,6 +5,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
+from app.services.prerequisite_check import admission_equivalent_ids, check_plan, sort_checks
 from app.api.deps import get_current_user, get_owned_plan
 from app.db import get_db
 from app.models import Plan, User, PlanCourse, Course
@@ -13,7 +14,8 @@ from app.schemas.course_responses import ErrorResponse
 from app.schemas.plan import PlanCreate, PlanDetailResponse, PlanResponse, PlanUpdate
 from app.schemas.degree_progress import PlanProgressResponse
 from app.services.degree_progress import get_plan_progress, normalize_program_code
-
+from app.schemas.prerequisite_check import PlanPrerequisitesResponse
+from app.services.prerequisite_check import check_plan, sort_checks
 
 router = APIRouter(
     prefix="/api/plans",
@@ -273,5 +275,26 @@ def delete_plan_course(
     db.commit()
     return Response(status_code=204, headers={"ETag": f'"{new_version}"'})
 
-
-
+@router.get(
+    "/{plan_id}/prerequisites",
+    response_model=PlanPrerequisitesResponse,
+    responses={404: {"model": ErrorResponse}},
+    summary="Check the prerequisites of every course in a plan",
+)
+def get_prerequisites(db: Session = Depends(get_db), plan: Plan = Depends(get_owned_plan)) -> PlanPrerequisitesResponse:
+    checks = sort_checks(check_plan(plan, completed_ids=admission_equivalent_ids(db)))
+    return PlanPrerequisitesResponse(
+        plan_id=plan.id,
+        courses=[
+            {
+                "plan_course_id": c.placement.id,
+                "course": c.placement.course,
+                "year": c.placement.year,
+                "season": c.placement.season,
+                "status": c.status,
+                "unmet_groups": c.unmet_groups,
+                "has_unsupported_prerequisites": c.has_unsupported_prerequisites,
+            }
+            for c in checks
+        ],
+    )
