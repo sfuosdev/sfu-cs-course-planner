@@ -55,6 +55,17 @@ def prerequisite_groups(tree) -> list[list[str]]:
         return [list(dict.fromkeys(g)) for g in group if g]
     return []
 
+SUPPORTED_NODE_TYPES = {"and", "or"}
+
+def tree_is_fully_supported(tree) -> bool:
+    if tree is None:
+        return True
+    if tree.type == "course":
+        return bool(tree.id)
+    if tree.type in SUPPORTED_NODE_TYPES:
+        return all(tree_is_fully_supported(child) for child in tree.children)
+    return False 
+
 def upsert_course(db: Session, data: CourseData) -> tuple[CourseRow, bool, bool]:
     dept = normalize_dept(data.dept)
     number = normalize_number(data.number)
@@ -108,11 +119,13 @@ def import_courses(db: Session, courses: list[CourseData]) -> ImportStats:
         for course in unique.values():
             row = rows[make_course_code(course.dept, course.number)]
             db.execute(delete(Prerequisite).where(Prerequisite.course_id == row.id))
+            unsupported = not tree_is_fully_supported(course.prerequisite_tree)
             groups = prerequisite_groups(course.prerequisite_tree)
             group_number = 0
             for group in groups:
                 required = [find_course(db, rows, code) for code in group]
                 if None in required:
+                    unsupported = True  # a course we don't have: this group is lost
                     continue
                 required = [r for r in required if r.id != row.id]
                 if not required:
@@ -121,6 +134,9 @@ def import_courses(db: Session, courses: list[CourseData]) -> ImportStats:
                 for r in required:
                     db.add(Prerequisite(course_id=row.id, required_course_id=r.id, group_number=group_number))
                     stats.prerequisites += 1
+            if row.prerequisites_text and group_number == 0:
+                unsupported = True
+            row.has_unsupported_prerequisites = unsupported
         db.commit()
         return stats
     except Exception:

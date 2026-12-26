@@ -36,25 +36,26 @@ schema name is listed with every endpoint.
 
 ## Endpoints
 
-| Method | Path | Request body | Success response |
-|---|---|---|---|
-| POST | `/api/auth/register` | `RegisterRequest` | `201` `UserResponse`, signs in |
-| POST | `/api/auth/login` | `LoginRequest` | `200` `UserResponse`, signs in |
-| POST | `/api/auth/logout` | none | `204` no body |
-| GET | `/api/auth/me` | none | `200` `UserResponse` |
-| GET | `/api/courses` | none | `200` list of `CourseSummary` |
-| GET | `/api/courses/{courseCode}` | none | `200` `CourseResponse` |
-| GET | `/api/terms` | none | `200` list of `TermRead` |
-| GET | `/api/plans` | none | `200` list of `PlanResponse` |
-| POST | `/api/plans` | `PlanCreate` | `201` `PlanDetailResponse` |
-| GET | `/api/plans/{plan_id}` | none | `200` `PlanDetailResponse` |
-| PATCH | `/api/plans/{plan_id}` | `PlanUpdate` | `200` `PlanResponse` |
-| DELETE | `/api/plans/{plan_id}` | none | `204` no body |
-| POST | `/api/plans/{plan_id}/courses` | `PlanCourseCreate` | `201` `PlanCourseRead` |
-| PATCH | `/api/plans/{plan_id}/courses/{plan_course_id}` | `PlanCourseUpdate` | `200` `PlanCourseRead` |
-| DELETE | `/api/plans/{plan_id}/courses/{plan_course_id}` | none | `204` no body |
-| GET | `/api/plans/{plan_id}/progress?program=CMPT_MAJOR` | none | `200` `PlanProgressResponse` |
-| GET | `/api/programs/{program_code}/requirements` | none | `200` list of `ProgramRequirementResponse` |
+| Method | Path                                               | Request body       | Success response                           |
+| ------ | -------------------------------------------------- | ------------------ | ------------------------------------------ |
+| POST   | `/api/auth/register`                               | `RegisterRequest`  | `201` `UserResponse`, signs in             |
+| POST   | `/api/auth/login`                                  | `LoginRequest`     | `200` `UserResponse`, signs in             |
+| POST   | `/api/auth/logout`                                 | none               | `204` no body                              |
+| GET    | `/api/auth/me`                                     | none               | `200` `UserResponse`                       |
+| GET    | `/api/courses`                                     | none               | `200` list of `CourseSummary`              |
+| GET    | `/api/courses/{courseCode}`                        | none               | `200` `CourseResponse`                     |
+| GET    | `/api/terms`                                       | none               | `200` list of `TermRead`                   |
+| GET    | `/api/plans`                                       | none               | `200` list of `PlanResponse`               |
+| POST   | `/api/plans`                                       | `PlanCreate`       | `201` `PlanDetailResponse`                 |
+| GET    | `/api/plans/{plan_id}`                             | none               | `200` `PlanDetailResponse`                 |
+| PATCH  | `/api/plans/{plan_id}`                             | `PlanUpdate`       | `200` `PlanResponse`                       |
+| DELETE | `/api/plans/{plan_id}`                             | none               | `204` no body                              |
+| POST   | `/api/plans/{plan_id}/courses`                     | `PlanCourseCreate` | `201` `PlanCourseRead`                     |
+| PATCH  | `/api/plans/{plan_id}/courses/{plan_course_id}`    | `PlanCourseUpdate` | `200` `PlanCourseRead`                     |
+| DELETE | `/api/plans/{plan_id}/courses/{plan_course_id}`    | none               | `204` no body                              |
+| GET    | `/api/plans/{plan_id}/prerequisites`               | none               | `200` `PlanPrerequisitesResponse`          |
+| GET    | `/api/plans/{plan_id}/progress?program=CMPT_MAJOR` | none               | `200` `PlanProgressResponse`               |
+| GET    | `/api/programs/{program_code}/requirements`        | none               | `200` list of `ProgramRequirementResponse` |
 
 ---
 
@@ -75,14 +76,23 @@ it is trimmed, must be 1–50 characters, and doesn't have to be unique. Sign-in
 uses the email:
 
 ```json
-{ "email": "student@sfu.ca", "password": "correct horse battery", "username": "Test user" }
+{
+  "email": "student@sfu.ca",
+  "password": "correct horse battery",
+  "username": "Test user"
+}
 ```
 
 Response `201`, a `UserResponse`, with the `session` cookie set. The password is
 never returned:
 
 ```json
-{ "id": 1, "email": "student@sfu.ca", "username": "Test user", "createdAt": "2026-01-15T18:30:00Z" }
+{
+  "id": 1,
+  "email": "student@sfu.ca",
+  "username": "Test user",
+  "createdAt": "2026-01-15T18:30:00Z"
+}
 ```
 
 Errors: `409` if the email already has an account; `422` for an invalid email, a
@@ -122,12 +132,12 @@ Lists courses, with optional search and paging.
 
 Query parameters, all optional:
 
-| Parameter | Example | Meaning |
-|---|---|---|
-| `q` | `data struct` | Case-insensitive text search on course code and title |
-| `subject` | `CMPT` | Only courses in this department, case-insensitive |
-| `limit` | `20` | Return at most this many courses, 1–500. No limit if left out |
-| `offset` | `40` | Skip this many courses first. Default `0` |
+| Parameter | Example       | Meaning                                                       |
+| --------- | ------------- | ------------------------------------------------------------- |
+| `q`       | `data struct` | Case-insensitive text search on course code and title         |
+| `subject` | `CMPT`        | Only courses in this department, case-insensitive             |
+| `limit`   | `20`          | Return at most this many courses, 1–500. No limit if left out |
+| `offset`  | `40`          | Skip this many courses first. Default `0`                     |
 
 Example: `GET /api/courses?subject=CMPT&q=data&limit=20&offset=0`
 
@@ -146,8 +156,18 @@ Response `200`, a list of `CourseSummary`:
 
 ```json
 [
-  { "id": 1, "courseCode": "CMPT 120", "title": "Introduction to Computing Science and Programming I", "credits": 3 },
-  { "id": 12, "courseCode": "CMPT 225", "title": "Data Structures and Programming", "credits": 3 }
+  {
+    "id": 1,
+    "courseCode": "CMPT 120",
+    "title": "Introduction to Computing Science and Programming I",
+    "credits": 3
+  },
+  {
+    "id": 12,
+    "courseCode": "CMPT 225",
+    "title": "Data Structures and Programming",
+    "credits": 3
+  }
 ]
 ```
 
@@ -182,15 +202,19 @@ Response `200`, a `CourseResponse` (`CourseSummary` plus these fields):
   "prerequisites": [
     {
       "groupNumber": 1,
-      "requiredCourse": { "id": 3, "courseCode": "CMPT 125", "title": "Introduction to Computing Science and Programming II", "credits": 3 }
+      "requiredCourse": {
+        "id": 3,
+        "courseCode": "CMPT 125",
+        "title": "Introduction to Computing Science and Programming II",
+        "credits": 3
+      }
     }
   ]
 }
 ```
 
 `prerequisitesText` is SFU's original wording and should always be shown to the
-user. `prerequisites` is the structured version the app checks. It can't yet
-express every rule, such as "(A and B) or (C and D)" or minimum grades.
+user. `prerequisites` is the structured version the app checks. It can't express minimum grades, units or permission. See the prerequisite checks endpoint below.
 
 `outlineUrl` links to the course's official SFU page. It is `null` if there isn't one.
 
@@ -269,7 +293,12 @@ Response `200`, a `PlanDetailResponse` (`PlanResponse` plus `planCourses`):
       "id": 41,
       "year": 1,
       "season": "fall",
-      "course": { "id": 12, "courseCode": "CMPT 225", "title": "Data Structures and Programming", "credits": 3 }
+      "course": {
+        "id": 12,
+        "courseCode": "CMPT 225",
+        "title": "Data Structures and Programming",
+        "credits": 3
+      }
     }
   ]
 }
@@ -319,7 +348,12 @@ Response `201`, a `PlanCourseRead`:
   "id": 41,
   "year": 1,
   "season": "fall",
-  "course": { "id": 12, "courseCode": "CMPT 225", "title": "Data Structures and Programming", "credits": 3 }
+  "course": {
+    "id": 12,
+    "courseCode": "CMPT 225",
+    "title": "Data Structures and Programming",
+    "credits": 3
+  }
 }
 ```
 
@@ -364,12 +398,22 @@ Response `200`, a list of `ProgramRequirementResponse`:
     "minCourses": 2,
     "courses": [
       {
-        "course": { "id": 20, "courseCode": "MATH 150", "title": "Calculus I with Review", "credits": 4 },
+        "course": {
+          "id": 20,
+          "courseCode": "MATH 150",
+          "title": "Calculus I with Review",
+          "credits": 4
+        },
         "groupLabel": "MATH 150/MATH 151/MATH 154/MATH 157",
         "needsPermission": false
       },
       {
-        "course": { "id": 22, "courseCode": "MATH 154", "title": "Calculus I for the Biological Sciences", "credits": 3 },
+        "course": {
+          "id": 22,
+          "courseCode": "MATH 154",
+          "title": "Calculus I for the Biological Sciences",
+          "credits": 3
+        },
         "groupLabel": "MATH 150/MATH 151/MATH 154/MATH 157",
         "needsPermission": true
       }
@@ -393,11 +437,11 @@ or the program doesn't exist.
 
 Each requirement has a `status`:
 
-| Status | Meaning |
-|---|---|
-| `met` | Completed courses alone satisfy it |
+| Status    | Meaning                                           |
+| --------- | ------------------------------------------------- |
+| `met`     | Completed courses alone satisfy it                |
 | `planned` | It is satisfied once the plan's courses are added |
-| `missing` | It is not satisfied even with the plan's courses |
+| `missing` | It is not satisfied even with the plan's courses  |
 
 Completed courses aren't tracked yet, so for now every course in the plan counts
 as planned and no requirement is `met`.
@@ -423,7 +467,12 @@ Response `200`, a `PlanProgressResponse`:
       "creditsRemaining": 0,
       "usesPermissionCourse": false,
       "countedCourses": [
-        { "id": 31, "courseCode": "CMPT 376W", "title": "Technical Writing and Group Dynamics", "credits": 3 }
+        {
+          "id": 31,
+          "courseCode": "CMPT 376W",
+          "title": "Technical Writing and Group Dynamics",
+          "credits": 3
+        }
       ]
     }
   ]
@@ -435,6 +484,77 @@ Response `200`, a `PlanProgressResponse`:
 `usesPermissionCourse` is `true` when a counted course needs the School's
 permission.
 
+#### `GET /api/plans/{plan_id}/prerequisites`
+
+Checks the prerequisites of every course in a plan. Errors: `401`, `404` if the
+plan isn't yours.
+
+Each course has a `status`:
+
+| Status         | Meaning                                                                  |
+| -------------- | ------------------------------------------------------------------------ |
+| `met`          | Every prerequisite group is satisfied by a course in an earlier term     |
+| `out_of_order` | The missing prerequisites are in the plan, but in the same term or later |
+| `missing`      | At least one prerequisite group has no course anywhere in the plan       |
+
+`unmetGroups` lists the groups that aren't satisfied. Each group's courses are
+alternatives, so the student needs one course from every group. Courses are sorted
+by term (Year 1 Fall first), then by course code.
+
+`hasUnsupportedPrerequisites` is `true` when part of the course's prerequisites
+can't be checked, such as units, the instructor's permission, or a course from a
+department that isn't imported. Show `prerequisitesText` from the course
+endpoint next to it.
+
+Completed courses aren't tracked yet, so every prerequisite has to be in the plan.
+
+Response `200`, a `PlanPrerequisitesResponse`:
+
+```json
+{
+  "planId": 7,
+  "courses": [
+    {
+      "planCourseId": 40,
+      "course": {
+        "id": 3,
+        "courseCode": "CMPT 125",
+        "title": "Introduction to Computing Science and Programming II",
+        "credits": 3
+      },
+      "year": 1,
+      "season": "fall",
+      "status": "met",
+      "unmetGroups": [],
+      "hasUnsupportedPrerequisites": false
+    },
+    {
+      "planCourseId": 41,
+      "course": {
+        "id": 9,
+        "courseCode": "CMPT 295",
+        "title": "Introduction to Computer Systems",
+        "credits": 3
+      },
+      "year": 1,
+      "season": "fall",
+      "status": "out_of_order",
+      "unmetGroups": [
+        [
+          {
+            "id": 3,
+            "courseCode": "CMPT 125",
+            "title": "Introduction to Computing Science and Programming II",
+            "credits": 3
+          }
+        ]
+      ],
+      "hasUnsupportedPrerequisites": false
+    }
+  ]
+}
+```
+
 ## Errors
 
 Errors return an `ErrorResponse`:
@@ -443,9 +563,9 @@ Errors return an `ErrorResponse`:
 { "detail": "Plan not found" }
 ```
 
-| Status | Meaning |
-|---|---|
-| `404` | The resource doesn't exist, or belongs to another user. The API doesn't say which |
-| `409` | The request conflicts with existing data, e.g. adding a course that's already in the plan, registering a taken email, or updating a plan with an out-of-date `version` |
-| `422` | The request body or path failed validation. FastAPI returns `detail` as a list of `{ "loc", "msg", "type" }` objects |
-| `401` | Not signed in, or the session expired. Also returned for a wrong email or password at login |
+| Status | Meaning                                                                                                                                                                |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `404`  | The resource doesn't exist, or belongs to another user. The API doesn't say which                                                                                      |
+| `409`  | The request conflicts with existing data, e.g. adding a course that's already in the plan, registering a taken email, or updating a plan with an out-of-date `version` |
+| `422`  | The request body or path failed validation. FastAPI returns `detail` as a list of `{ "loc", "msg", "type" }` objects                                                   |
+| `401`  | Not signed in, or the session expired. Also returned for a wrong email or password at login                                                                            |

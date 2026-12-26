@@ -95,30 +95,74 @@ A course's prerequisite rows mean "one course from each group". Rows in the same
 `group_number` are alternatives, and every group must be satisfied. Groups are
 numbered from 1. The same (course, required course, group) can't be stored twice.
 
-The loader converts the sfucourses prerequisite tree like this:
+The loader converts the sfucourses prerequisite tree into groups. `and` joins its
+children's groups. `or` combines one group from each child, so any nesting can be
+stored:
 
-| Tree                                  | Rows                                          |
-| ------------------------------------- | --------------------------------------------- |
-| one course: `A`                       | group 1: `A`                                  |
-| `A and B`                             | group 1: `A`; group 2: `B`                    |
-| `A or B`                              | group 1: `A`, `B`                             |
-| `A and (B or C)`                      | group 1: `A`; group 2: `B`, `C`               |
-| anything else, e.g. `(A and B) or C`  | no rows; only `prerequisites_text` is stored  |
+| Tree                     | Rows                                              |
+| ------------------------ | ------------------------------------------------- |
+| one course: `A`          | group 1: `A`                                      |
+| `A and B`                | group 1: `A`; group 2: `B`                        |
+| `A or B`                 | group 1: `A`, `B`                                 |
+| `A and (B or C)`         | group 1: `A`; group 2: `B`, `C`                   |
+| `(A and B) or C`         | group 1: `A`, `C`; group 2: `B`, `C`              |
+| `(A and B) or (C and D)` | groups: `A`, `C` / `A`, `D` / `B`, `C` / `B`, `D` |
 
-It also skips a required course that isn't in the database, and a course listed
-as its own prerequisite.
+Both forms mean the same thing. For example, `(A and B) or C` is satisfied by
+taking `C`, or by taking both `A` and `B`.
+
+sfucourses sends requirements that aren't courses as course nodes with special IDs,
+such as `UNITS:60`, `PERMISSION:permission of the instructor` and
+`COREQUISITE:MATH 152`. The loader treats these, and any course that isn't in the
+database, as something the app can't check. A group that contains one is left
+out. The student might satisfy that group in a way the app can't see, so the app
+never blocks a course because of it.
+
+The course's `has_unsupported_prerequisites` is set to `true` when any part of its
+prerequisites was left out:
+
+- a group was left out because it names a requirement or course the app can't check
+- the tree has a node that is not `and`, `or` or `course`, or a course node with no ID
+- sfucourses sends prerequisite text, but no rows are stored, for example because
+  there is no tree
+
+The flag is worked out again on every import, so it clears itself when sfucourses
+fixes a course's data.
+
+The loader also leaves out a course listed as its own prerequisite.
 
 Known gaps:
 
-- `prerequisites` can't express "(A and B) or (C and D)" or minimum grades, so
-  `courses.prerequisites_text` keeps SFU's original wording. For CMPT, 25 of 135
-  courses have prerequisite text but no rows. Most of these are requirements like
-  "45 units" or "permission of the instructor", but some, such as `CMPT 225`, are
-  course requirements in a shape the table can't hold.
-- When part of a tree can't be stored, the loader stores the parts it can. Inside
-  an `and`, an unsupported part is left out, so the stored requirement can be
-  looser than the real one. Inside an `or` group, an alternative that isn't in the
-  database is left out, so the stored requirement can be stricter.
+- Minimum grades ("with a minimum grade of C-") aren't stored or flagged, because
+  almost every course has one. They are only in `courses.prerequisites_text`.
+- In an import of CMPT, MACM, MATH and STAT, 78 of 231 courses with prerequisite
+  text get no rows. Most need units, permission or a course from another
+  department, and 17 have no tree from sfucourses. `CMPT 225` is one of them,
+  because every way to satisfy it includes an `ENSC` course, and ENSC isn't
+  imported.
+
+## Prerequisite checks
+
+`app/services/prerequisite_check.py` checks every course in a plan against its
+prerequisite rows. A group is satisfied when one of its courses is completed or is
+planned in an **earlier** term. A course in the same term doesn't count.
+
+Terms are ordered by year of study, and Fall, Spring, Summer within a year, so
+Year 1 Summer comes before Year 2 Fall.
+
+Each planned course gets a status:
+
+| Status         | Meaning                                                                  |
+| -------------- | ------------------------------------------------------------------------ |
+| `met`          | Every group is satisfied                                                 |
+| `out_of_order` | The missing courses are in the plan, but in the same term or a later one |
+| `missing`      | At least one group has no course anywhere in the plan                    |
+
+`has_unsupported_prerequisites` is passed through, so the frontend can tell the
+student to check SFU's wording as well.
+
+`check_plan` takes the IDs of completed courses. Completed courses aren't stored
+yet (#28), so the API passes none for now.
 
 ## Degree requirements
 
@@ -163,12 +207,12 @@ on each request. The endpoints are in [api-contracts.md](api-contracts.md#auth).
 
 ### Options considered
 
-| Option                                    | Verdict                                                                                                                                        |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Option                                     | Verdict                                                                                                                                                                                         |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Server-side sessions in an HttpOnly cookie | **Chosen.** Logging out deletes the session, so a copied token stops working. JavaScript can't read the cookie, which limits what an XSS bug can steal. Needs one table and no new auth library |
-| JWT sent in an `Authorization` header      | Stateless, but a JWT can't be revoked before it expires, so logout only forgets the token in the browser. The frontend also has to store it where scripts can read it |
-| JWT in an HttpOnly cookie                  | Safer storage than the header, but still can't be revoked, and adds a JWT library and key management                                           |
-| SFU login (CAS) or Google/GitHub OAuth     | No passwords to store, but SFU CAS needs the university to register the app, and OAuth adds a provider to set up and depend on. Could be added later |
+| JWT sent in an `Authorization` header      | Stateless, but a JWT can't be revoked before it expires, so logout only forgets the token in the browser. The frontend also has to store it where scripts can read it                           |
+| JWT in an HttpOnly cookie                  | Safer storage than the header, but still can't be revoked, and adds a JWT library and key management                                                                                            |
+| SFU login (CAS) or Google/GitHub OAuth     | No passwords to store, but SFU CAS needs the university to register the app, and OAuth adds a provider to set up and depend on. Could be added later                                            |
 
 ### How it works
 
