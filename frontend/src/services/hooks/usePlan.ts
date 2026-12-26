@@ -74,5 +74,5 @@ export function usePlan() {
 
   const status = isGuest ? 'Guest · sign in to save' : loadError ?? saveError ?? (plan ? 'Saved' : 'Loading…')
 
-  return { plannedCourses, isCoursePlanned: (id: number) => !!findPlanCourse(id), addCourse, removeCourse, moveCourse, status }
+  return { planCourses, plannedCourses, isCoursePlanned: (id: number) => !!findPlanCourse(id), addCourse, removeCourse, moveCourse, status }
 }
