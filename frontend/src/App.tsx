@@ -7,7 +7,6 @@ import { Planner } from "./components/planner/Planner";
 import {
   formatTermLabel,
   getPlannedCoursesCount,
-  getPlannedUnits,
   termKey,
 } from "./components/planner/plannerUtils";
 import { ProgressRail } from "./components/ProgressRail";
@@ -17,6 +16,7 @@ import type { Course } from "#types/Course";
 import { Login } from "./pages/auth/Login";
 import { Placeholder } from "./pages/auth/Placeholder";
 import { SignUp } from "./pages/auth/SignUp";
+import { useDegreeProgress } from "#services/hooks/useDegreeProgress";
 import { usePlan } from "#services/hooks/usePlan";
 import { logoutUser } from "#api/AuthApi";
 
@@ -28,12 +28,19 @@ function Dashboard() {
   const [selectedTerm, setSelectedTerm] = useState(termKey(1, "Fall"));
   const {
     plannedCourses,
+    planId,
+    isGuest,
     isCoursePlanned,
     addCourse,
     removeCourse,
     moveCourse,
     status,
   } = usePlan();
+  const plannedCourseList = Object.values(plannedCourses).flat();
+  const progress = useDegreeProgress(
+    planId,
+    plannedCourseList.map((course) => course.id),
+  );
   const [plannerMessage, setPlannerMessage] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
   const navigate = useNavigate();
@@ -115,7 +122,13 @@ function Dashboard() {
       </header>
 
       <div className="workspace">
-        <ProgressRail plannedUnits={getPlannedUnits(plannedCourses)} />
+        <ProgressRail
+          plannedCourses={plannedCourseList}
+          requirements={progress.requirements}
+          isGuest={isGuest}
+          isLoading={progress.isLoading}
+          error={progress.error}
+        />
         <Planner
           activeConcentration={activeConcentration}
           years={years}
