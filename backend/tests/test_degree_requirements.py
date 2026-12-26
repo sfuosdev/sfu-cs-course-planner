@@ -360,6 +360,64 @@ def test_progress_for_own_plan(client, api_courses):
     assert writing["countedCourses"][0]["courseCode"] == "CMPT 376W"
 
 
+def writing_progress(client, plan_id):
+    response = client.get(f"/api/plans/{plan_id}/progress")
+    assert response.status_code == 200
+    return next(r for r in response.json()["requirements"] if r["name"] == "Writing")
+
+
+def test_progress_counts_completed_courses(client, api_courses):
+    sign_up(client, "alice@sfu.ca")
+    plan = client.post("/api/plans", json={"name": "Plan"}).json()
+    course_id = api_courses["CMPT 376W"]
+    client.post(
+        f"/api/plans/{plan['id']}/courses",
+        json={"courseId": course_id, "year": 1, "season": "fall"},
+    )
+
+    response = client.put(f"/api/user-courses/{course_id}", json={"status": "completed"})
+    assert response.status_code == 200
+
+    writing = writing_progress(client, plan["id"])
+    assert writing["status"] == "met"
+    assert writing["completedCount"] == 1
+    assert writing["completedCredits"] == 3
+    assert writing["plannedCount"] == 0     # in the plan too, but not counted twice
+
+    # Unmarking it makes it a planned course again
+    assert client.delete(f"/api/user-courses/{course_id}").status_code == 204
+    assert writing_progress(client, plan["id"])["status"] == "planned"
+
+
+def test_progress_counts_completed_courses_outside_the_plan(client, api_courses):
+    sign_up(client, "alice@sfu.ca")
+    plan = client.post("/api/plans", json={"name": "Plan"}).json()
+
+    client.put(f"/api/user-courses/{api_courses['CMPT 376W']}", json={"status": "completed"})
+
+    assert writing_progress(client, plan["id"])["status"] == "met"
+
+
+def test_progress_ignores_in_progress_courses(client, api_courses):
+    sign_up(client, "alice@sfu.ca")
+    plan = client.post("/api/plans", json={"name": "Plan"}).json()
+
+    client.put(f"/api/user-courses/{api_courses['CMPT 376W']}", json={"status": "in_progress"})
+
+    assert writing_progress(client, plan["id"])["status"] == "missing"
+
+
+def test_progress_ignores_other_users_completed_courses(make_client, api_courses):
+    alice, bob = make_client(), make_client()
+    sign_up(alice, "alice@sfu.ca")
+    sign_up(bob, "bob@sfu.ca")
+    plan = alice.post("/api/plans", json={"name": "Plan"}).json()
+
+    bob.put(f"/api/user-courses/{api_courses['CMPT 376W']}", json={"status": "completed"})
+
+    assert writing_progress(alice, plan["id"])["status"] == "missing"
+
+
 def test_progress_unknown_program(client):
     sign_up(client, "alice@sfu.ca")
     plan = client.post("/api/plans", json={"name": "Plan"}).json()

@@ -88,6 +88,7 @@ The tables are defined as SQLAlchemy models in `backend/app/models/`:
 | `user_sessions`               | `UserSession`              | A signed-in browser session: a hash of its token and when it expires                                 |
 | `plans`                       | `Plan`                     | A user's course plan, with an optional `start_term_code`                                             |
 | `plan_courses`                | `PlanCourse`               | One course placed in one `year` and `season` slot of a plan. A course can appear in a plan only once |
+| `user_courses`                | `UserCourse`               | A course a user has completed or is taking, with an optional `grade`. One row per user and course    |
 | `program_requirements`        | `ProgramRequirement`       | One requirement of a program, e.g. "2 calculus courses"                                              |
 | `program_requirement_courses` | `ProgramRequirementCourse` | Links a requirement to the courses that satisfy it, with a `group_label` and `needs_permission`      |
 
@@ -144,12 +145,20 @@ python -m app.load_requirements [--file path.json] [--strict]
 Import the courses first. The loader expands the JSON's Table I and III rules
 (columns, `min_level`, permission courses) into course rows, replaces the
 program's old rows so it can be run again, and lists any course codes that aren't
-in the database. `app/services/degree_progress.py` compares a plan's courses with
-these rows and returns `met`, `planned` or `missing` for each requirement.
+in the database. `app/services/degree_progress.py` compares a plan's courses and the
+user's completed courses with these rows and returns `met`, `planned` or `missing`
+for each requirement.
+
+Completed courses are stored in `user_courses`, per user rather than per plan. Only
+rows with the status `completed` count as completed. In the planner, the checkbox on
+a planned course adds or deletes its row, and removing the course from the plan
+deletes it too. A guest's completed courses are kept in memory and lost on refresh.
 
 Known gaps:
 
-- Completed courses aren't tracked yet, so every plan course counts as planned.
+- Grades aren't checked, so a `completed` course with an `F`, `N` or `W` still counts.
+  The planner doesn't ask for a grade, so this only affects grades set through the API.
+- Transfer credits and equivalencies aren't supported.
 - A course that satisfies several requirements (e.g. a 400-level Table I course for
   Breadth, Depth and BSc) counts toward each of them. The graduation planner may
   not allow that.
@@ -203,7 +212,7 @@ on each request. The endpoints are in [api-contracts.md](api-contracts.md#auth).
   needed before it can use the cookie.
 - Sign-up returns `409` for an email that's taken, which reveals that the account
   exists.
-- `er-diagram.png` doesn't show `user_sessions` yet.
+- `er-diagram.png` doesn't show `user_sessions` or `user_courses` yet.
 
 ## API
 
