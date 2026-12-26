@@ -50,6 +50,7 @@ export const UserCoursesContextProvider = ({
             })
           : [...prev, localEntry];
       });
+      return;
     }
 
     const updated = await upsertUserCourse(course.id, { status, grade });
