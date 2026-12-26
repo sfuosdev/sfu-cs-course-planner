@@ -7,3 +7,4 @@ from app.schemas.plan_courses import PlanCourseCreate, PlanCourseRead, PlanCours
 from app.schemas.program_requirement_course import ProgramRequirementCourseRead
 from app.schemas.program_requirements import ProgramRequirementResponse
 from app.schemas.terms import TermRead
+from app.schemas.user_courses import UserCourseUpdate, UserCourseResponse

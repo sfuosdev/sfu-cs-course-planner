@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import get_current_user, get_owned_plan
 from app.db import get_db
-from app.models import Plan, User, PlanCourse, Course
+from app.models import Plan, User, PlanCourse, Course, UserCourse
 from app.schemas.plan_courses import PlanCourseCreate, PlanCourseRead, PlanCourseUpdate
 from app.schemas.course_responses import ErrorResponse
 from app.schemas.plan import PlanCreate, PlanDetailResponse, PlanResponse, PlanUpdate
@@ -220,8 +220,13 @@ def get_progress(
     plan: Plan = Depends(get_owned_plan),
     db: Session = Depends(get_db),
 ) -> PlanProgressResponse:
-    # Completed courses aren't tracked yet, so every course in the plan counts as planned.
-    progress = get_plan_progress(db, plan, program, completed_ids=())
+    completed_ids = db.scalars(
+        select(UserCourse.course_id).where(
+            UserCourse.user_id == plan.user_id,
+            UserCourse.status == "completed",
+        )
+    ).all()
+    progress = get_plan_progress(db, plan, program, completed_ids=completed_ids)
     if progress is None:
         raise HTTPException(status_code=404, detail="Program not found")
     return PlanProgressResponse(

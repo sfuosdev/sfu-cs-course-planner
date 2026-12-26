@@ -54,6 +54,9 @@ schema name is listed with every endpoint.
 | PATCH | `/api/plans/{plan_id}/courses/{plan_course_id}` | `PlanCourseUpdate` | `200` `PlanCourseRead` |
 | DELETE | `/api/plans/{plan_id}/courses/{plan_course_id}` | none | `204` no body |
 | GET | `/api/plans/{plan_id}/progress?program=CMPT_MAJOR` | none | `200` `PlanProgressResponse` |
+| GET | `/api/user-courses` | none | `200` list of `UserCourseResponse` |
+| PUT | `/api/user-courses/{course_id}` | `UserCourseUpdate` | `200` `UserCourseResponse` |
+| DELETE | `/api/user-courses/{course_id}` | none | `204` no body |
 | GET | `/api/programs/{program_code}/requirements` | none | `200` list of `ProgramRequirementResponse` |
 
 ---
@@ -355,6 +358,58 @@ version in its `ETag` header. Errors: `404`; `409` if `If-Match` is stale.
 
 ---
 
+### Completed courses
+
+The courses the signed-in user has taken or is taking. They belong to the user, not
+to a plan, so `DELETE /api/plans/{plan_id}/courses/{plan_course_id}` doesn't change
+them. The planner calls both when a course is removed. Every endpoint returns `401`
+when signed out. Guests' completed courses are kept only in the
+browser's memory and are never sent here.
+
+#### `GET /api/user-courses`
+
+Lists the user's courses, or `[]` if there are none.
+
+Response `200`, a list of `UserCourseResponse`:
+
+```json
+[
+  {
+    "id": 1,
+    "course": { "id": 12, "courseCode": "CMPT 225", "title": "Data Structures and Programming", "credits": 4 },
+    "status": "completed",
+    "grade": "A-"
+  }
+]
+```
+
+#### `PUT /api/user-courses/{course_id}`
+
+Marks a course as completed or in progress, replacing its status and grade if it is
+already marked. `course_id` is the course's `id`.
+
+Request, a `UserCourseUpdate`:
+
+```json
+{ "status": "completed", "grade": "A-" }
+```
+
+- `status`: `completed` or `in_progress`.
+- `grade`: optional, default `null`. One of `A+`, `A`, `A-`, `B+`, `B`, `B-`, `C+`,
+  `C`, `C-`, `D`, `F`, `N`, `P` or `W`. Not allowed when `status` is `in_progress`.
+  Leaving it out clears a saved grade.
+
+Response `200`, a `UserCourseResponse`. Errors: `404` if the course doesn't exist;
+`409` if the same course was marked by another request at the same time; `422` for an
+invalid body.
+
+#### `DELETE /api/user-courses/{course_id}`
+
+Unmarks a course. Response `204` with no body. Errors: `404` if the user hasn't
+marked that course.
+
+---
+
 ### Program requirements
 
 #### `GET /api/programs/{program_code}/requirements`
@@ -409,8 +464,11 @@ Each requirement has a `status`:
 | `planned` | It is satisfied once the plan's courses are added |
 | `missing` | It is not satisfied even with the plan's courses |
 
-Completed courses aren't tracked yet, so for now every course in the plan counts
-as planned and no requirement is `met`.
+Completed courses are the ones the user has marked `completed` through
+[`/api/user-courses`](#completed-courses), whether or not they are in the plan. A
+course that is both completed and in the plan counts only as completed. Courses
+marked `in_progress` count only if they are in the plan, as planned. Grades aren't
+checked, so a `completed` course counts even with an `F`, `N` or `W`.
 
 Response `200`, a `PlanProgressResponse`:
 

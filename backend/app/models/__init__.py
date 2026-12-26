@@ -8,4 +8,4 @@ from app.models.program_requirement_course import ProgramRequirementCourse
 from app.models.term import Term
 from app.models.usertable import User
 from app.models.user_session import UserSession
-
+from app.models.user_courses import UserCourse
