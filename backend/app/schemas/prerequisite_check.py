@@ -7,16 +7,19 @@ from app.schemas.course_responses import CourseSummary
 from app.schemas.plan_courses import Season
 
 
-class CourseCheckResponse(BaseModel):
+class CourseCheckBase(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
-    plan_course_id: int
     course: CourseSummary
     year: int
     season: Season
     status: Literal["met", "out_of_order", "missing"]
     unmet_groups: list[list[CourseSummary]]
     has_unsupported_prerequisites: bool
+
+
+class CourseCheckResponse(CourseCheckBase):
+    plan_course_id: int
 
 
 class PlanPrerequisitesResponse(BaseModel):

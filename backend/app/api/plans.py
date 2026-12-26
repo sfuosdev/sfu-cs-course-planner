@@ -14,7 +14,7 @@ from app.schemas.plan import PlanCreate, PlanDetailResponse, PlanResponse, PlanU
 from app.schemas.degree_progress import PlanProgressResponse
 from app.services.degree_progress import get_plan_progress, normalize_program_code
 from app.schemas.prerequisite_check import PlanPrerequisitesResponse
-from app.services.prerequisite_check import check_plan, term_index
+from app.services.prerequisite_check import check_plan, sort_checks
 
 router = APIRouter(
     prefix="/api/plans",
@@ -243,17 +243,15 @@ def delete_plan_course(
     summary="Check the prerequisites of every course in a plan",
 )
 def get_prerequisites(plan: Plan = Depends(get_owned_plan)) -> PlanPrerequisitesResponse:
-    checks = check_plan(plan, completed_ids=())
-    checks.sort(key=lambda c: (term_index(c.plan_course.year, c.plan_course.season),
-                               c.plan_course.course.course_code))
+    checks = sort_checks(check_plan(plan, completed_ids=()))
     return PlanPrerequisitesResponse(
         plan_id=plan.id,
         courses=[
             {
-                "plan_course_id": c.plan_course.id,
-                "course": c.plan_course.course,
-                "year": c.plan_course.year,
-                "season": c.plan_course.season,
+                "plan_course_id": c.placement.id,
+                "course": c.placement.course,
+                "year": c.placement.year,
+                "season": c.placement.season,
                 "status": c.status,
                 "unmet_groups": c.unmet_groups,
                 "has_unsupported_prerequisites": c.has_unsupported_prerequisites,

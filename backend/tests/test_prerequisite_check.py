@@ -43,7 +43,7 @@ def place(db, plan, course, year, season):
 def check_for(db, plan, course, completed=()):
     db.expire_all() 
     for check in check_plan(plan, completed):
-        if check.plan_course.course_id == course.id:
+        if check.placement.course_id == course.id:
             return check
     raise AssertionError(f"{course.course_code} is not in the plan")
 
