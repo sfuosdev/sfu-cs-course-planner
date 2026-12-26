@@ -36,26 +36,27 @@ schema name is listed with every endpoint.
 
 ## Endpoints
 
-| Method | Path                                               | Request body       | Success response                           |
-| ------ | -------------------------------------------------- | ------------------ | ------------------------------------------ |
-| POST   | `/api/auth/register`                               | `RegisterRequest`  | `201` `UserResponse`, signs in             |
-| POST   | `/api/auth/login`                                  | `LoginRequest`     | `200` `UserResponse`, signs in             |
-| POST   | `/api/auth/logout`                                 | none               | `204` no body                              |
-| GET    | `/api/auth/me`                                     | none               | `200` `UserResponse`                       |
-| GET    | `/api/courses`                                     | none               | `200` list of `CourseSummary`              |
-| GET    | `/api/courses/{courseCode}`                        | none               | `200` `CourseResponse`                     |
-| GET    | `/api/terms`                                       | none               | `200` list of `TermRead`                   |
-| GET    | `/api/plans`                                       | none               | `200` list of `PlanResponse`               |
-| POST   | `/api/plans`                                       | `PlanCreate`       | `201` `PlanDetailResponse`                 |
-| GET    | `/api/plans/{plan_id}`                             | none               | `200` `PlanDetailResponse`                 |
-| PATCH  | `/api/plans/{plan_id}`                             | `PlanUpdate`       | `200` `PlanResponse`                       |
-| DELETE | `/api/plans/{plan_id}`                             | none               | `204` no body                              |
-| POST   | `/api/plans/{plan_id}/courses`                     | `PlanCourseCreate` | `201` `PlanCourseRead`                     |
-| PATCH  | `/api/plans/{plan_id}/courses/{plan_course_id}`    | `PlanCourseUpdate` | `200` `PlanCourseRead`                     |
-| DELETE | `/api/plans/{plan_id}/courses/{plan_course_id}`    | none               | `204` no body                              |
-| GET    | `/api/plans/{plan_id}/prerequisites`               | none               | `200` `PlanPrerequisitesResponse`          |
-| GET    | `/api/plans/{plan_id}/progress?program=CMPT_MAJOR` | none               | `200` `PlanProgressResponse`               |
-| GET    | `/api/programs/{program_code}/requirements`        | none               | `200` list of `ProgramRequirementResponse` |
+| Method | Path                                               | Request body         | Success response                           |
+| ------ | -------------------------------------------------- | -------------------- | ------------------------------------------ |
+| POST   | `/api/auth/register`                               | `RegisterRequest`    | `201` `UserResponse`, signs in             |
+| POST   | `/api/auth/login`                                  | `LoginRequest`       | `200` `UserResponse`, signs in             |
+| POST   | `/api/auth/logout`                                 | none                 | `204` no body                              |
+| GET    | `/api/auth/me`                                     | none                 | `200` `UserResponse`                       |
+| GET    | `/api/courses`                                     | none                 | `200` list of `CourseSummary`              |
+| GET    | `/api/courses/{courseCode}`                        | none                 | `200` `CourseResponse`                     |
+| GET    | `/api/terms`                                       | none                 | `200` list of `TermRead`                   |
+| GET    | `/api/plans`                                       | none                 | `200` list of `PlanResponse`               |
+| POST   | `/api/plans`                                       | `PlanCreate`         | `201` `PlanDetailResponse`                 |
+| GET    | `/api/plans/{plan_id}`                             | none                 | `200` `PlanDetailResponse`                 |
+| PATCH  | `/api/plans/{plan_id}`                             | `PlanUpdate`         | `200` `PlanResponse`                       |
+| DELETE | `/api/plans/{plan_id}`                             | none                 | `204` no body                              |
+| POST   | `/api/plans/{plan_id}/courses`                     | `PlanCourseCreate`   | `201` `PlanCourseRead`                     |
+| PATCH  | `/api/plans/{plan_id}/courses/{plan_course_id}`    | `PlanCourseUpdate`   | `200` `PlanCourseRead`                     |
+| DELETE | `/api/plans/{plan_id}/courses/{plan_course_id}`    | none                 | `204` no body                              |
+| GET    | `/api/plans/{plan_id}/prerequisites`               | none                 | `200` `PlanPrerequisitesResponse`          |
+| GET    | `/api/plans/{plan_id}/progress?program=CMPT_MAJOR` | none                 | `200` `PlanProgressResponse`               |
+| GET    | `/api/programs/{program_code}/requirements`        | none                 | `200` list of `ProgramRequirementResponse` |
+| POST   | `/api/prerequisites/check`                         | `CourseCheckRequest` | `200` `CourseListPrerequisitesResponse`    |
 
 ---
 
@@ -506,7 +507,11 @@ can't be checked, such as units, the instructor's permission, or a course from a
 department that isn't imported. Show `prerequisitesText` from the course
 endpoint next to it.
 
-Completed courses aren't tracked yet, so every prerequisite has to be in the plan.
+Completed courses aren't tracked for accounts yet, so every prerequisite has to be
+in the plan. The one exception is MATH 100, which always counts as done:
+admission to Computing Science needs Pre-Calculus 12, which the courses that
+require MATH 100 accept instead. See
+[Courses counted as done](architecture.md#courses-counted-as-done).
 
 Response `200`, a `PlanPrerequisitesResponse`:
 
@@ -545,6 +550,86 @@ Response `200`, a `PlanPrerequisitesResponse`:
             "id": 3,
             "courseCode": "CMPT 125",
             "title": "Introduction to Computing Science and Programming II",
+            "credits": 3
+          }
+        ]
+      ],
+      "hasUnsupportedPrerequisites": false
+    }
+  ]
+}
+```
+
+#### `POST /api/prerequisites/check`
+
+Checks the prerequisites of a list of courses that isn't saved, such as a guest's
+plan. **No sign-in needed.** It runs the same check as
+`GET /api/plans/{plan_id}/prerequisites` and returns the same statuses.
+
+Request body, a `CourseCheckRequest`:
+
+```json
+{
+  "courses": [
+    { "courseId": 2, "year": 1, "season": "fall" },
+    { "courseId": 3, "year": 1, "season": "fall" }
+  ],
+  "completedCourseIds": []
+}
+```
+
+- `courses`: each course and the slot it's placed in, the same shape as
+  `PlanCourseCreate`. At most 200, and a course can only appear once.
+- `completedCourseIds`: optional, default `[]`. Courses the student has already
+  finished, at most 200. They satisfy prerequisites in every term. An ID that isn't
+  a course is ignored. MATH 100 always counts as done, as for the plan endpoint.
+
+Errors: `404` if a course in `courses` doesn't exist. `422` if a course appears
+twice, with `detail` as a string (`"A course can only appear once"`), or if the
+body fails validation.
+
+Response `200`, a `CourseListPrerequisitesResponse`. Each entry is the same as in
+`PlanPrerequisitesResponse` but has no `planCourseId`. A guest's courses have no
+saved ID, so use `course.id` as the key: a course can only appear once.
+
+```json
+{
+  "courses": [
+    {
+      "course": {
+        "id": 2,
+        "courseCode": "CMPT 120",
+        "title": "Introduction to Computing Science and Programming I",
+        "credits": 3
+      },
+      "year": 1,
+      "season": "fall",
+      "status": "met",
+      "unmetGroups": [],
+      "hasUnsupportedPrerequisites": false
+    },
+    {
+      "course": {
+        "id": 3,
+        "courseCode": "CMPT 125",
+        "title": "Introduction to Computing Science and Programming II",
+        "credits": 3
+      },
+      "year": 1,
+      "season": "fall",
+      "status": "out_of_order",
+      "unmetGroups": [
+        [
+          {
+            "id": 2,
+            "courseCode": "CMPT 120",
+            "title": "Introduction to Computing Science and Programming I",
+            "credits": 3
+          },
+          {
+            "id": 4,
+            "courseCode": "CMPT 130",
+            "title": "Introduction to Computer Programming I",
             "credits": 3
           }
         ]

@@ -161,8 +161,27 @@ Each planned course gets a status:
 `has_unsupported_prerequisites` is passed through, so the frontend can tell the
 student to check SFU's wording as well.
 
-`check_plan` takes the IDs of completed courses. Completed courses aren't stored
-yet (#28), so the API passes none for now.
+### Courses counted as done
+
+The check takes the IDs of courses that count as done before the plan starts:
+
+- **MATH 100, for every student.** Admission to Computing Science needs
+  Pre-Calculus 12. In the current import, every course that accepts MATH 100 also
+  accepts Pre-Calculus 12 instead: MATH 130, 141W, 150, 151, 154 and 157, MACM 101
+  and CMPT 130. sfucourses leaves the high-school option out of its prerequisite
+  trees, so without this the planner would tell every student to take MATH 100
+  first. The list is `ADMISSION_EQUIVALENT_CODES` in `prerequisite_check.py`.
+  Minimum grades still aren't checked, and some courses need a high grade in
+  Pre-Calculus 12 (an A for MATH 151, a B+ for MATH 150).
+- **Courses a guest sends** in `completedCourseIds`. Completed courses aren't
+  stored for accounts yet (#28).
+
+### Guest plans
+
+A guest's plan only exists in the browser, so it has no plan ID.
+`POST /api/prerequisites/check` takes the plan's courses in the request body and
+runs the same check without signing in. Both endpoints call `check_courses`, which
+takes any list of placed courses. `check_plan` passes it a saved plan's courses.
 
 ## Degree requirements
 

@@ -6,10 +6,9 @@ from app.db import get_db
 from app.models import Course, Prerequisite
 from app.schemas.course_responses import ErrorResponse
 from app.schemas.prerequisite_check import CourseCheckRequest, CourseListPrerequisitesResponse
-from app.services.prerequisite_check import GuestPlacement, check_courses, sort_checks
+from app.services.prerequisite_check import GuestPlacement, admission_equivalent_ids, check_courses, sort_checks
 
 router = APIRouter(prefix="/api/prerequisites", tags=["prerequisites"])
-
 
 @router.post(
     "/check",
@@ -37,7 +36,8 @@ def check(payload: CourseCheckRequest, db: Session = Depends(get_db)) -> CourseL
         GuestPlacement(course_id=c.course_id, course=courses[c.course_id], year=c.year, season=c.season)
         for c in payload.courses
     ]
-    checks = sort_checks(check_courses(placements, payload.completed_course_ids))
+    completed = set(payload.completed_course_ids) | admission_equivalent_ids(db)
+    checks = sort_checks(check_courses(placements, completed))
     return CourseListPrerequisitesResponse(
         courses=[
             {

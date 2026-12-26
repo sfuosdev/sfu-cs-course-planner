@@ -1,10 +1,21 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterable, Protocol
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.models import Course, Plan
 
 SEASON_ORDER = {"fall": 0, "spring": 1, "summer": 2}
+
+# Admission to Computing Science needs Pre-Calculus 12, which SFU accepts in place
+# of MATH 100 for these prerequisites. sfucourses leaves the high-school option out
+# of its trees, so the check counts MATH 100 as done for every student.
+ADMISSION_EQUIVALENT_CODES = ("MATH 100",)
+
+
+def admission_equivalent_ids(db: Session) -> set[int]:
+    return set(db.scalars(select(Course.id).where(Course.course_code.in_(ADMISSION_EQUIVALENT_CODES))))
 
 
 def term_index(year: int, season: str) -> int:

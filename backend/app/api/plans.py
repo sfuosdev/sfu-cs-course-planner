@@ -5,6 +5,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
+from app.services.prerequisite_check import admission_equivalent_ids, check_plan, sort_checks
 from app.api.deps import get_current_user, get_owned_plan
 from app.db import get_db
 from app.models import Plan, User, PlanCourse, Course
@@ -242,8 +243,8 @@ def delete_plan_course(
     responses={404: {"model": ErrorResponse}},
     summary="Check the prerequisites of every course in a plan",
 )
-def get_prerequisites(plan: Plan = Depends(get_owned_plan)) -> PlanPrerequisitesResponse:
-    checks = sort_checks(check_plan(plan, completed_ids=()))
+def get_prerequisites(db: Session = Depends(get_db), plan: Plan = Depends(get_owned_plan)) -> PlanPrerequisitesResponse:
+    checks = sort_checks(check_plan(plan, completed_ids=admission_equivalent_ids(db)))
     return PlanPrerequisitesResponse(
         plan_id=plan.id,
         courses=[

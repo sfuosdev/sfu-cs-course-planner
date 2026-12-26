@@ -190,3 +190,19 @@ def test_guest_response_has_no_plan_course_id(client, session_factory):
     a = create_course(session_factory, "CMPT 120")
     body = guest_check(client, [(a, 1, "fall")]).json()
     assert "planCourseId" not in body["courses"][0]
+
+def test_math_100_counts_as_done_from_admission(client, session_factory):
+    math100 = create_course(session_factory, "MATH 100")
+    math151 = create_course(session_factory, "MATH 151")
+    add_prerequisite(session_factory, math151, math100)
+
+    assert statuses(guest_check(client, [(math151, 1, "fall")])) == {"MATH 151": "met"}
+
+def test_math_100_counts_as_done_for_signed_in_users(alice, session_factory):
+    math100 = create_course(session_factory, "MATH 100")
+    math151 = create_course(session_factory, "MATH 151")
+    add_prerequisite(session_factory, math151, math100)
+    plan_id = create_plan(alice)
+    place(alice, plan_id, math151, 1, "fall")
+
+    assert prerequisites(alice, plan_id)["courses"][0]["status"] == "met"
