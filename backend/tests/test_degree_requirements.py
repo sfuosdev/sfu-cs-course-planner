@@ -434,3 +434,93 @@ def test_progress_hides_other_users_plans(make_client, api_courses):
     plan = alice.post("/api/plans", json={"name": "Plan"}).json()
 
     assert bob.get(f"/api/plans/{plan['id']}/progress").status_code == 404
+
+
+# ---------- No double counting ----------
+
+def progress_for(db, loaded, *codes):
+    """Plan progress with the given courses in the plan, keyed by (name, nth)."""
+    courses, _, _ = loaded
+    plan = Plan(user_id=1, name="p")
+    plan.plan_courses = [
+        PlanCourse(course_id=courses[c].id, course=courses[c], year=1, season="fall")
+        for c in codes
+    ]
+    progress = get_plan_progress(db, plan, "CMPT_MAJOR")
+    seen, result = {}, {}
+    for p in progress:
+        n = seen.get(p.requirement.name, 0)
+        seen[p.requirement.name] = n + 1
+        result[(p.requirement.name, n)] = p
+    return result
+
+
+def counted_codes(progress):
+    return [c.course_code for p in progress.values() for c in p.counted_courses]
+
+
+def test_course_in_two_requirements_counts_once(db, loaded):
+    # CMPT 307 is the required Breadth course and also an option for the last BSc row.
+    progress = progress_for(db, loaded, "CMPT 307")
+
+    assert progress[("Breadth", 0)].status == PLANNED
+    assert progress[("BSc", 1)].planned_count == 0
+
+
+def test_macm_316_counts_for_the_required_bsc_course_only(db, loaded):
+    progress = progress_for(db, loaded, "MACM 316")
+
+    assert progress[("BSc", 0)].status == PLANNED
+    assert progress[("BSc", 1)].planned_count == 0
+
+
+def test_extra_courses_fill_the_open_requirement(db, loaded):
+    progress = progress_for(db, loaded, "CMPT 307", "MACM 316", "MACM 401", "CMPT 310")
+
+    assert progress[("Breadth", 0)].status == PLANNED
+    assert progress[("BSc", 0)].status == PLANNED
+    assert progress[("BSc", 1)].status == PLANNED      # MACM 401 + CMPT 310
+    assert progress[("BSc", 1)].planned_count == 2
+
+
+def test_no_course_is_counted_for_two_requirements(db, loaded):
+    progress = progress_for(
+        db, loaded,
+        "CMPT 307", "MACM 316", "CMPT 310", "CMPT 361", "CMPT 303", "CMPT 353",
+        "CMPT 413", "CMPT 431", "CMPT 454", "CMPT 473", "CMPT 105W", "MATH 150",
+    )
+
+    codes = counted_codes(progress)
+    assert len(codes) == len(set(codes))
+
+
+def test_shared_courses_go_where_they_are_needed(db, loaded):
+    # Four 400-level courses in four different columns. They can fill Depth or Breadth
+    # but not both, and Depth has fewer eligible courses, so it is filled first.
+    progress = progress_for(db, loaded, "CMPT 410", "CMPT 461", "CMPT 431", "CMPT 454")
+
+    assert progress[("Depth", 0)].status == PLANNED
+    assert progress[("Breadth", 1)].planned_count == 0
+    # Planning four more of them fills Breadth as well.
+    more = progress_for(
+        db, loaded, "CMPT 410", "CMPT 461", "CMPT 431", "CMPT 454",
+        "CMPT 413", "CMPT 466", "CMPT 433", "CMPT 456",
+    )
+    assert more[("Depth", 0)].status == PLANNED
+    assert more[("Breadth", 1)].status == PLANNED
+
+
+def test_a_course_is_moved_so_another_requirement_can_be_filled(db, loaded):
+    # CMPT 413 can go to Depth or Breadth. Depth is filled first, but when Depth could
+    # also use CMPT 417 (which only fits Depth here), nothing is lost either way.
+    progress = progress_for(db, loaded, "CMPT 413", "CMPT 417", "CMPT 461", "CMPT 431")
+
+    filled = sum(p.planned_count for k, p in progress.items() if k[0] in ("Depth", "Breadth") and k != ("Breadth", 0))
+    assert filled == 4
+
+
+def test_regular_course_is_preferred_over_permission_course_after_sharing(db, loaded):
+    progress = progress_for(db, loaded, "MATH 154", "MATH 150")
+
+    assert progress[("Lower Division", 0)].uses_permission_course is False
+    assert counted_codes(progress).count("MATH 150") == 1
