@@ -154,14 +154,19 @@ rows with the status `completed` count as completed. In the planner, the checkbo
 a planned course adds or deletes its row, and removing the course from the plan
 deletes it too. A guest's completed courses are kept in memory and lost on refresh.
 
+A course counts toward one requirement only. When it fits several (e.g. a 400-level
+Table I course for Breadth, Depth and BSc), the courses are shared out so as many
+requirements as possible are filled, in the order they are listed in the JSON:
+the required courses, then Depth (the strictest), Breadth, and BSc last. A
+requirement never loses a course to one below it, so adding a course can't lower
+Depth or Breadth. A requirement can show fewer courses than the plan holds even
+though they'd fit it, because a higher one already used them.
+
 Known gaps:
 
 - Grades aren't checked, so a `completed` course with an `F`, `N` or `W` still counts.
   The planner doesn't ask for a grade, so this only affects grades set through the API.
 - Transfer credits and equivalencies aren't supported.
-- A course that satisfies several requirements (e.g. a 400-level Table I course for
-  Breadth, Depth and BSc) counts toward each of them. The graduation planner may
-  not allow that.
 - The JSON's `totals` (120 units, 45 upper division) aren't loaded or checked.
 
 ## Authentication

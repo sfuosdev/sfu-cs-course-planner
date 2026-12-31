@@ -19,7 +19,35 @@ export const getPlannedCoursesCount = (plannedCourses: SemesterCourses) =>
 export const getPlannedUnits = (plannedCourses: SemesterCourses) =>
   getTotalUnits(Object.values(plannedCourses).flat())
 
-export const getSemesterOptions = (years: number[]): SemesterOption[] =>
+// Credit totals from the Computing Science Major graduation planner (app/data/cmpt_major.json)
+export const DEGREE_TOTALS = {
+  totalUnits: 120,
+  upperDivisionUnits: 45,
+  upperDivisionCsUnits: 39,
+  upperDivisionCsDepts: ['CMPT', 'MACM', 'MATH'],
+}
+
+/** "CMPT 105W" -> { dept: "CMPT", level: 105 } */
+export const parseCourseCode = (courseCode: string) => {
+  const [dept = '', number = ''] = courseCode.trim().split(/\s+/)
+  return { dept: dept.toUpperCase(), level: parseInt(number, 10) || 0 }
+}
+
+export const isUpperDivision = (course: Course) => parseCourseCode(course.courseCode).level >= 300
+
+export const getUpperDivisionUnits = (courses: Course[]) =>
+  getTotalUnits(courses.filter(isUpperDivision))
+
+export const getUpperDivisionCsUnits = (courses: Course[]) =>
+  getTotalUnits(
+    courses.filter(
+      (course) =>
+        isUpperDivision(course) &&
+        DEGREE_TOTALS.upperDivisionCsDepts.includes(parseCourseCode(course.courseCode).dept),
+    ),
+  )
+
+export const getSemesterOptions =(years: number[]): SemesterOption[] =>
   years.flatMap((year) =>
     terms.map((term) => {
       const key = termKey(year, term)

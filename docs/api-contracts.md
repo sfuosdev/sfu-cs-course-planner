@@ -498,7 +498,9 @@ Response `200`, a `PlanProgressResponse`:
 }
 ```
 
-`completedCount` and `plannedCount` count groups, not courses. `plannedCount` and
+A course is counted for one requirement only, even if it would fit several, so the
+requirements never add up to more than the plan holds. `completedCount` and
+`plannedCount` count groups, not courses. `plannedCount` and
 `plannedCredits` are what the plan adds on top of the completed ones.
 `usesPermissionCourse` is `true` when a counted course needs the School's
 permission.

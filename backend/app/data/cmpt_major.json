@@ -148,18 +148,25 @@
       ]
     },
     {
-      "name": "BSc",
+      "name": "MACM 316",
       "min_courses": 1,
       "courses": [
         "MACM 316"
       ]
     },
     {
-      "name": "Breadth",
+      "name": "CMPT 307",
       "min_courses": 1,
       "courses": [
         "CMPT 307"
       ]
+    },
+    {
+      "name": "Depth",
+      "min_courses": 4,
+      "from_table_I_columns": "all",
+      "min_level": 400,
+      "include_permission_courses": true
     },
     {
       "name": "Breadth",
@@ -172,13 +179,6 @@
         "Programming Languages and Software"
       ],
       "group_by_column": true
-    },
-    {
-      "name": "Depth",
-      "min_courses": 4,
-      "from_table_I_columns": "all",
-      "min_level": 400,
-      "include_permission_courses": true
     },
     {
       "name": "BSc",
