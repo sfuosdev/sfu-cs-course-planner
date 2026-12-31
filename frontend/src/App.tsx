@@ -38,16 +38,17 @@ function Dashboard() {
     status,
   } = usePlan();
   const plannedCourseList = Object.values(plannedCourses).flat();
-  const progress = useDegreeProgress(
-    planId,
-    plannedCourseList.map((course) => course.id),
-  );
   const [plannerMessage, setPlannerMessage] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
   const navigate = useNavigate();
   const { currentUser, clearCurrentUser } = useAuth();
 
   const { userCourses, removeCourse: clearCompleted } = useUserCourses();
+  const progress = useDegreeProgress(
+    planId,
+    plannedCourseList.map((course) => course.id),
+    userCourses.filter((c) => c.status === "completed").map((c) => c.course.id),
+  );
 
   const handleRemoveCourse = (term: string, courseId: number) => {
     removeCourse(term, courseId);

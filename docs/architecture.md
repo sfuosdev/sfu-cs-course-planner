@@ -156,10 +156,11 @@ deletes it too. A guest's completed courses are kept in memory and lost on refre
 
 A course counts toward one requirement only. When it fits several (e.g. a 400-level
 Table I course for Breadth, Depth and BSc), the courses are shared out so as many
-requirements as possible are filled: requirements that can still be completed go
-first, the ones with the fewest eligible courses first among them, and the rest get
-whatever is left. Because of this, a requirement can show fewer courses than the
-plan holds even though they'd fit it.
+requirements as possible are filled, in the order they are listed in the JSON:
+the required courses, then Depth (the strictest), Breadth, and BSc last. A
+requirement never loses a course to one below it, so adding a course can't lower
+Depth or Breadth. A requirement can show fewer courses than the plan holds even
+though they'd fit it, because a higher one already used them.
 
 Known gaps:
 

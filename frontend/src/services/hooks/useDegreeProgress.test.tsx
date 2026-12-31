@@ -57,6 +57,23 @@ describe("useDegreeProgress", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 
+  it("reloads when a course is marked completed, even though the plan did not change", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(progressBody));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result, rerender } = renderHook(
+      ({ done }) => useDegreeProgress(1, [1, 2], done),
+      { initialProps: { done: [] as number[] } },
+    );
+    await waitFor(() => expect(result.current.requirements).toBeDefined());
+
+    rerender({ done: [1] });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    rerender({ done: [] });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  });
+
   it("reports an error and keeps going", async () => {
     vi.stubGlobal(
       "fetch",

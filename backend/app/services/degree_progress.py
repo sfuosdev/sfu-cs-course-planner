@@ -8,7 +8,7 @@ groups counted reach ``min_courses`` and/or the credits of those groups reach
 
 A course counts toward at most one requirement (no double counting). When courses
 could fit several requirements, ``allocate_courses`` shares them out so as many
-requirements as possible are filled, starting with the most restrictive ones.
+requirements as possible are filled, starting with the ones listed first.
 
 Status of a requirement:
 
@@ -99,8 +99,7 @@ def allocate_courses(
     """Share ``taken`` courses between requirements so no course is counted twice.
 
     Returns, for each requirement id, the link of the course counted for each of its
-    groups. Requirements are filled one at a time: those that can be completed first,
-    the ones with the fewest eligible courses first among them, and an earlier
+    groups. Requirements are filled one at a time in the order given, and an earlier
     requirement never loses a course to a later one.
     Within that, as many requirements as possible are filled (a course that fits two
     requirements can be moved to the other one if that lets a third one be filled).
@@ -143,18 +142,10 @@ def allocate_courses(
                     queue.append(nxt)
         return False
 
-    def pool_size(r: ProgramRequirement) -> int:
-        return len({l.course_id for l in r.courses})
-
-    def cannot_be_filled(r: ProgramRequirement) -> bool:
-        # Fewer groups with a taken course than it needs, even before sharing.
-        if r.min_courses is None:
-            return False
-        return len({_group_key(l) for l in r.courses if l.course_id in taken}) < r.min_courses
-
-    # Requirements that can be filled go first. The others only get what is left over,
-    # so they don't take courses a requirement could actually be completed with.
-    order = sorted(requirements, key=lambda r: (cannot_be_filled(r), pool_size(r), r.id))
+    # Requirements are filled in the order they are given (the order of the program's
+    # JSON file): the required courses, then Depth, Breadth and BSc. A requirement never
+    # loses a course to a later one, so adding a course can't lower an earlier one.
+    order = requirements
     for requirement in order:
         capacity[("requirement", requirement.id)][sink] = _slots_needed(requirement)
         while augment():

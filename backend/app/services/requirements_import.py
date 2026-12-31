@@ -1,7 +1,8 @@
 """Load degree requirements from a JSON file into program_requirements.
 
 Each entry in the JSON's ``requirements`` list becomes one ``ProgramRequirement``
-row. Its courses become ``ProgramRequirementCourse`` rows. An entry lists its
+row. The order matters: when a course fits several requirements it is counted for
+the first one in the list that can use it (see ``allocate_courses``). Its courses become ``ProgramRequirementCourse`` rows. An entry lists its
 courses in one of two ways:
 
 * ``courses``: a list. A plain string is one course. A nested list is a set of
