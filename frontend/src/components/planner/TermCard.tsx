@@ -2,12 +2,14 @@ import type { Course } from '../../types/Course'
 import { termDates } from './constants'
 import { getTotalUnits } from './plannerUtils'
 import type { SemesterOption, Term } from './types'
+import type { CourseCheck } from '../../types/Prerequisite'
 import { CompletedCheckbox } from './CompletedCheckbox'
 
 type TermCardProps = {
   term: Term
   semesterKey: string
   courses: Course[]
+  prerequisiteChecks: Map<number, CourseCheck>
   isSelected: boolean
   semesterOptions: SemesterOption[]
   onSelect: (semesterKey: string) => void
@@ -15,10 +17,37 @@ type TermCardProps = {
   onRemoveCourse: (semesterKey: string, courseId: number) => void
 }
 
+function PrerequisiteBadge({ check }: { check?: CourseCheck }) {
+  if (!check) return null // the check hasn't come back yet
+
+  if (check.status !== 'met') {
+    // e.g. "Needs: CMPT 120 or CMPT 130"
+    const needs = check.unmetGroups
+      .map((group) => group.map((c) => c.courseCode).join(' or '))
+      .join('; ')
+    return (
+      <span className={`prereq-badge ${check.status}`} title={`Needs: ${needs}`}>
+        {check.status === 'missing' ? 'Missing prereq' : 'Prereq too late'}
+      </span>
+    )
+  }
+
+  if (check.hasUnsupportedPrerequisites) {
+    return (
+      <span className="prereq-badge unsupported" title="Some prerequisites can't be checked. See the course's SFU prerequisites.">
+        Check prereqs
+      </span>
+    )
+  }
+
+  return null 
+}
+
 export function TermCard({
   term,
   semesterKey,
   courses,
+  prerequisiteChecks,
   isSelected,
   semesterOptions,
   onSelect,
@@ -63,6 +92,7 @@ export function TermCard({
             <div className="planned-course" key={course.id}>
               <CompletedCheckbox course={course} />
               <span>{course.courseCode}</span>
+              <PrerequisiteBadge check={prerequisiteChecks.get(course.id)} />
               <select
                 className="move-course-select"
                 defaultValue=""

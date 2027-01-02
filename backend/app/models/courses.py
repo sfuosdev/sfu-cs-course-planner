@@ -1,7 +1,7 @@
 from typing import Optional
 from datetime import datetime
 
-from sqlalchemy import UniqueConstraint, String, Integer, Text, DateTime, func
+from sqlalchemy import UniqueConstraint, String, Integer, Text, DateTime, func, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.models.base import Base
@@ -68,4 +68,8 @@ class Course(Base):
         Text
     )
 
+    has_unsupported_prerequisites: Mapped[bool] = mapped_column(
+        default=False,
+        server_default=false(),
+    )
     

@@ -91,5 +91,5 @@ export function usePlan() {
     ? 'Guest · sign in to save'
     : loadError ?? saveError ?? (plan === undefined ? 'Loading…' : pendingSaves > 0 ? 'Saving…' : 'Saved')
 
-  return { plannedCourses, isCoursePlanned: (id: number) => !!findPlanCourse(id), addCourse, removeCourse, moveCourse, status }
+  return { planCourses, plannedCourses, isCoursePlanned: (id: number) => !!findPlanCourse(id), addCourse, removeCourse, moveCourse, status }
 }

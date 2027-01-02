@@ -19,6 +19,7 @@ import { Placeholder } from "./pages/auth/Placeholder";
 import { SignUp } from "./pages/auth/SignUp";
 import { usePlan } from "#services/hooks/usePlan";
 import { logoutUser } from "#api/AuthApi";
+import { usePrerequisites } from "./services/hooks/usePrerequisite";
 import { useUserCourses } from "#contexts/UserCoursesContext";
 
 function Dashboard() {
@@ -28,6 +29,7 @@ function Dashboard() {
   const [years, setYears] = useState([1, 2, 3, 4]);
   const [selectedTerm, setSelectedTerm] = useState(termKey(1, "Fall"));
   const {
+    planCourses,
     plannedCourses,
     isCoursePlanned,
     addCourse,
@@ -41,7 +43,10 @@ function Dashboard() {
   const { currentUser, clearCurrentUser } = useAuth();
 
   const { userCourses, removeCourse: clearCompleted } = useUserCourses();
-
+  const completedCourseIds = userCourses
+  .filter((c) => c.status === "completed")
+  .map((c) => c.course.id);
+  const prerequisiteChecks = usePrerequisites(planCourses, completedCourseIds);
   const handleRemoveCourse = (term: string, courseId: number) => {
     removeCourse(term, courseId);
     if (userCourses.some((c) => c.course.id === courseId)) {
@@ -141,6 +146,7 @@ function Dashboard() {
           }
           onMoveCourse={handleMoveCourse}
           onRemoveCourse={handleRemoveCourse}
+          prerequisiteChecks={prerequisiteChecks}
         />
         <SearchPanel
           selectedTerm={selectedTerm}

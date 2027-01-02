@@ -9,6 +9,7 @@ from .api.plans import router as plans_router
 from .api.programs import router as programs_router
 from .api.user_courses import router as user_courses_router
 from .config import settings
+from .api.prerequisites import router as prerequisites_router
 
 app = FastAPI(
     title=settings.app_name,
@@ -22,4 +23,5 @@ app.include_router(courses_router)
 app.include_router(auth_router)
 app.include_router(plans_router)
 app.include_router(programs_router)
+app.include_router(prerequisites_router)
 app.include_router(user_courses_router)

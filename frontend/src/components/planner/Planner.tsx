@@ -2,6 +2,7 @@ import { concentrations, terms } from './constants'
 import { getSemesterOptions, termKey } from './plannerUtils'
 import { TermCard } from './TermCard'
 import type { SemesterCourses } from './types'
+import type { CourseCheck } from '../../types/Prerequisite'
 
 type PlannerProps = {
   activeConcentration: string
@@ -9,6 +10,7 @@ type PlannerProps = {
   selectedTerm: string
   plannedCourses: SemesterCourses
   message: string | null
+  prerequisiteChecks: Map<number, CourseCheck>
   onSelectConcentration: (concentration: string) => void
   onSelectTerm: (semesterKey: string) => void
   onAddYear: () => void
@@ -22,6 +24,7 @@ export function Planner({
   selectedTerm,
   plannedCourses,
   message,
+  prerequisiteChecks,
   onSelectConcentration,
   onSelectTerm,
   onAddYear,
@@ -88,6 +91,7 @@ export function Planner({
                     term={term}
                     semesterKey={semesterKey}
                     courses={plannedCourses[semesterKey] ?? []}
+                    prerequisiteChecks={prerequisiteChecks}
                     isSelected={selectedTerm === semesterKey}
                     semesterOptions={semesterOptions}
                     onSelect={onSelectTerm}
